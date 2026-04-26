@@ -41,6 +41,44 @@
     </div>
 </div>
 
+{% if weather.hourly_today %}
+<div class="hourly-section">
+    <h3>🕐 今日逐小时预报</h3>
+    <div class="hourly-grid">
+        {% for h in weather.hourly_today %}
+        <div class="hourly-card">
+            <div class="hourly-time">{{ h.hour }}</div>
+            <div class="hourly-icon">{{ h.icon }}</div>
+            <div class="hourly-temp">{{ "%.0f"|format(h.temp) }}°</div>
+            <div class="hourly-desc">{{ h.desc }}</div>
+            {% if h.precip_prob is not none %}
+            <div class="hourly-precip">💧{{ "%.0f"|format(h.precip_prob) }}%</div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% if weather.hourly_tomorrow %}
+<div class="hourly-section">
+    <h3>🕐 明日逐小时预报</h3>
+    <div class="hourly-grid">
+        {% for h in weather.hourly_tomorrow %}
+        <div class="hourly-card">
+            <div class="hourly-time">{{ h.hour }}</div>
+            <div class="hourly-icon">{{ h.icon }}</div>
+            <div class="hourly-temp">{{ "%.0f"|format(h.temp) }}°</div>
+            <div class="hourly-desc">{{ h.desc }}</div>
+            {% if h.precip_prob is not none %}
+            <div class="hourly-precip">💧{{ "%.0f"|format(h.precip_prob) }}%</div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
 {% if weather.forecast %}
 <div class="forecast-section">
     <h3>📅 近 3 天预报</h3>

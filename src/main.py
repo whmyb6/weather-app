@@ -48,6 +48,14 @@ async def get_weather(request: Request, city: str = Form(default=""), days: int 
         raw = service.get_weather(city)
         weather = service.parse_weather(raw)
 
+        # 获取逐小时预报（今日+明日）
+        try:
+            hourly = service.get_hourly_forecast(city)
+        except Exception:
+            hourly = {"today": [], "tomorrow": []}
+        weather["hourly_today"] = hourly["today"]
+        weather["hourly_tomorrow"] = hourly["tomorrow"]
+
         # 获取 10 天预报（Open-Meteo）
         try:
             forecast_10day = service.get_10day_forecast(city)

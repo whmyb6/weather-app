@@ -273,3 +273,54 @@ def test_get_long_forecast(service):
     """验证 get_long_forecast 接口兼容"""
     result = service.get_long_forecast("SomeUnknownCityXYZ")
     assert result == []
+
+
+def test_hourly_forecast_returns_dict(service):
+    """验证逐小时预报返回今日和明日的dict"""
+    result = service.get_hourly_forecast("SomeUnknownCityXYZ")
+    assert isinstance(result, dict)
+    assert "today" in result
+    assert "tomorrow" in result
+    assert result["today"] == []
+    assert result["tomorrow"] == []
+
+
+def test_hourly_parse_required_fields():
+    """验证 _parse_hourly 返回格式正确"""
+    import json
+    from pathlib import Path
+    fixtures = Path(__file__).parent / "fixtures"
+    with open(fixtures / "open_meteo_response.json") as f:
+        data = json.load(f)
+
+    # 模拟 hourly 数据
+    from datetime import datetime, timedelta
+    today = datetime.now().strftime("%Y-%m-%d")
+    tomorrow = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
+
+    mock_hourly = {
+        "hourly": {
+            "time": [f"{today}T{i:02d}:00" for i in range(8, 24)] +
+                    [f"{tomorrow}T{i:02d}:00" for i in range(24)],
+            "temperature_2m": [float(i) for i in range(8, 24)] +
+                              [float(i) for i in range(24)],
+            "weathercode": [3]*16 + [2]*24,
+            "precipitation_probability": [i*5 for i in range(40)],
+            "windspeed_10m": [float(i%20) for i in range(40)],
+            "relative_humidity_2m": [60]*40,
+        }
+    }
+
+    ws = WeatherService()
+    result = ws._parse_hourly(mock_hourly)
+
+    assert "today" in result
+    assert "tomorrow" in result
+    assert len(result["today"]) > 0
+    assert len(result["tomorrow"]) == 24
+
+    for h in result["today"]:
+        assert "hour" in h
+        assert "temp" in h
+        assert "icon" in h
+        assert "desc" in h

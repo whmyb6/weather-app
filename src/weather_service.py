@@ -362,6 +362,78 @@ class WeatherService:
         data = resp.json()
         return self._parse_seasonal_forecast(data, days)
 
+    def get_hourly_forecast(self, city: str) -> dict:
+        """获取今日和明日的逐小时预报"""
+        coords = self.get_city_coords(city)
+        if not coords:
+            return {"today": [], "tomorrow": []}
+
+        params = {
+            "latitude": coords[0],
+            "longitude": coords[1],
+            "hourly": (
+                "temperature_2m,weathercode,"
+                "precipitation_probability,windspeed_10m,relative_humidity_2m"
+            ),
+            "timezone": "Asia/Shanghai",
+            "forecast_days": 2,
+        }
+        resp = self._client.get(OPEN_METEO_URL, params=params)
+        resp.raise_for_status()
+        data = resp.json()
+        return self._parse_hourly(data)
+
+    def _parse_hourly(self, data: dict) -> dict:
+        """解析逐小时预报，按天分组"""
+        from datetime import datetime
+
+        hourly = data["hourly"]
+        times = hourly["time"]
+        temps = hourly["temperature_2m"]
+        codes = hourly["weathercode"]
+        probs = hourly["precipitation_probability"]
+        winds = hourly["windspeed_10m"]
+        humids = hourly["relative_humidity_2m"]
+
+        today_date = datetime.now().strftime("%Y-%m-%d")
+        tomorrow_date = (
+            datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+            .isoformat()[:10]
+        )
+        # 计算明天日期
+        from datetime import timedelta
+        tomorrow_date = (
+            datetime.strptime(today_date, "%Y-%m-%d") + timedelta(days=1)
+        ).strftime("%Y-%m-%d")
+
+        today = []
+        tomorrow = []
+        current_hour = datetime.now().hour
+
+        for i in range(len(times)):
+            dt = datetime.strptime(times[i], "%Y-%m-%dT%H:%M")
+            date_str = times[i][:10]
+            hour = dt.hour
+            wc = codes[i]
+            icon, desc = WMO_CODES.get(wc, ("🌡", f"未知({wc})"))
+
+            item = {
+                "hour": f"{hour:02d}:00",
+                "temp": temps[i],
+                "icon": icon,
+                "desc": desc,
+                "precip_prob": probs[i],
+                "wind_speed": winds[i],
+                "humidity": humids[i],
+            }
+
+            if date_str == today_date and hour >= current_hour:
+                today.append(item)
+            elif date_str == tomorrow_date:
+                tomorrow.append(item)
+
+        return {"today": today, "tomorrow": tomorrow}
+
     def get_30day_forecast(self, city: str) -> list:
         """获取未来 30 天天气预报（兼容旧接口）"""
         return self.get_seasonal_forecast(city, 30)

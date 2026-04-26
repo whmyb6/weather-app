@@ -332,3 +332,75 @@ h1 {
         grid-template-columns: repeat(3, 1fr);
     }
 }
+
+/* 逐小时预报 */
+.hourly-section {
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid #eee;
+}
+
+.hourly-section h3 {
+    text-align: center;
+    font-size: 1rem;
+    color: #555;
+    margin-bottom: 0.8rem;
+}
+
+.hourly-grid {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 0.4rem;
+    overflow-x: auto;
+    padding-bottom: 0.3rem;
+}
+
+.hourly-card {
+    background: #f8f9fa;
+    border-radius: 10px;
+    padding: 0.5rem 0.3rem;
+    text-align: center;
+    min-width: 65px;
+}
+
+.hourly-time {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #555;
+    margin-bottom: 0.2rem;
+}
+
+.hourly-icon {
+    font-size: 1.4rem;
+    margin-bottom: 0.15rem;
+}
+
+.hourly-temp {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #333;
+}
+
+.hourly-desc {
+    font-size: 0.6rem;
+    color: #666;
+    min-height: 0.8rem;
+}
+
+.hourly-precip {
+    font-size: 0.6rem;
+    color: #74b9ff;
+    margin-top: 0.1rem;
+}
+
+@media (max-width: 600px) {
+    .hourly-grid {
+        grid-template-columns: repeat(6, 1fr);
+    }
+}
+
+@media (max-width: 400px) {
+    .hourly-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
