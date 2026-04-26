@@ -67,7 +67,7 @@
 
 {% if weather.forecast_10day %}
 <div class="forecast-section forecast-10day-section">
-    <h3>📅 未来 10 天预报</h3>
+    <h3>📅 未来 {{ weather.forecast_10day|length }} 天预报</h3>
     <div class="forecast-10day-grid">
         {% for day in weather.forecast_10day %}
         <div class="forecast-card forecast-10day-card {% if loop.index <= 3 %}f10-highlight{% endif %}">

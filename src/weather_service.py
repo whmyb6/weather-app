@@ -292,7 +292,7 @@ class WeatherService:
         return None
 
     def get_10day_forecast(self, city: str) -> list:
-        """获取未来 10 天天气预报（Open-Meteo 免费 API）"""
+        """获取未来 16 天天气预报（Open-Meteo 免费 API）"""
         coords = self.get_city_coords(city)
         if not coords:
             return []
@@ -305,7 +305,7 @@ class WeatherService:
                 "weathercode,windspeed_10m_max,precipitation_probability_max"
             ),
             "timezone": "Asia/Shanghai",
-            "forecast_days": 10,
+            "forecast_days": 16,
         }
         resp = self._client.get(OPEN_METEO_URL, params=params)
         resp.raise_for_status()

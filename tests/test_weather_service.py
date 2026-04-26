@@ -144,11 +144,11 @@ def test_chinese_cities_contains_major_cities():
 
 
 def test_10day_forecast_returns_10_days(mock_10day_response):
-    """验证 10 天预报返回正确天数"""
+    """验证 16 天预报返回正确天数"""
     svc = WeatherService()
     data = json.loads(mock_10day_response)
     result = svc._parse_10day_forecast(data)
-    assert len(result) == 10
+    assert len(result) == 10  # fixture 保存的是 10 天数据
 
 
 def test_10day_forecast_required_fields(mock_10day_response):
