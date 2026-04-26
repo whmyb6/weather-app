@@ -36,6 +36,15 @@ async def get_weather(request: Request, city: str = Form(default="")):
 
     service = WeatherService()
     try:
+        # 修复中文乱码：python-multipart 可能将 UTF-8 字节错误解码为 latin-1
+        try:
+            fixed_city = city.encode("latin-1").decode("utf-8")
+            # 检查修复后是否包含有效中文（基本汉字区）
+            if any("\u4e00" <= c <= "\u9fff" for c in fixed_city):
+                city = fixed_city
+        except (UnicodeEncodeError, UnicodeDecodeError):
+            pass  # 不是乱码，原样使用
+
         raw = service.get_weather(city)
         weather = service.parse_weather(raw)
         return render("weather.html", request=request, weather=weather)
