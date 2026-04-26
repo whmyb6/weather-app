@@ -243,3 +243,36 @@ h1 {
 .back-link:hover {
     text-decoration: underline;
 }
+
+/* 10天预报 */
+.forecast-10day-section {
+    border-top: 2px solid #e0e0e0;
+    margin-top: 1.5rem;
+    padding-top: 1.5rem;
+}
+
+.forecast-10day-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 0.5rem;
+}
+
+.forecast-10day-card {
+    padding: 0.6rem 0.3rem;
+}
+
+.forecast-10day-card .f10-desc {
+    font-size: 0.65rem;
+    min-height: 1.2rem;
+}
+
+.f10-highlight {
+    background: #eef2ff;
+    border: 1px solid #c7d2fe;
+}
+
+@media (max-width: 500px) {
+    .forecast-10day-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}

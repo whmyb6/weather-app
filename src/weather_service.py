@@ -4,6 +4,22 @@ import httpx
 from typing import Optional
 
 WTTR_IN_URL = "https://wttr.in/{city}?format=j1"
+OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
+
+# WMO 天气代码 → 中文描述 + 图标
+WMO_CODES = {
+    0: ("☀️", "晴天"), 1: ("🌤", "大部晴朗"), 2: ("⛅", "多云"), 3: ("☁️", "阴天"),
+    45: ("🌫", "雾"), 48: ("🌫", "雾霭"),
+    51: ("🌦", "小毛毛雨"), 53: ("🌦", "毛毛雨"), 55: ("🌧", "大毛毛雨"),
+    56: ("🌧", "冻雨"), 57: ("🌧", "冻雨"),
+    61: ("🌧", "小雨"), 63: ("🌧", "中雨"), 65: ("🌧", "大雨"),
+    66: ("🌧", "冻雨"), 67: ("🌧", "冻雨"),
+    71: ("🌨", "小雪"), 73: ("🌨", "中雪"), 75: ("🌨", "大雪"),
+    77: ("🌨", "雪粒"),
+    80: ("🌦", "阵雨"), 81: ("🌧", "中阵雨"), 82: ("🌧", "大阵雨"),
+    85: ("🌨", "小阵雪"), 86: ("🌨", "大阵雪"),
+    95: ("⛈", "雷暴"), 96: ("⛈", "雷暴+冰雹"), 99: ("⛈", "强雷暴+冰雹"),
+}
 
 # 中文城市名 → wttr.in 可识别的英文名
 # wttr.in 对部分中文城市名返回 500，需要预先转换
@@ -79,6 +95,82 @@ CHINESE_CITIES = {
     "遵义": "Zunyi,China",
     "柳州": "Liuzhou,China",
     "邯郸": "Handan,China",
+}
+
+# 中文城市名 → 经纬度（用于 Open-Meteo 10天预报 API）
+CITY_COORDS = {
+    # 直辖市
+    "北京": (39.90, 116.41),
+    "上海": (31.23, 121.47),
+    "天津": (39.13, 117.19),
+    "重庆": (29.53, 106.50),
+    # 省会
+    "石家庄": (38.04, 114.51),
+    "太原": (37.87, 112.55),
+    "呼和浩特": (40.82, 111.75),
+    "沈阳": (41.80, 123.43),
+    "长春": (43.88, 125.32),
+    "哈尔滨": (45.80, 126.54),
+    "南京": (32.06, 118.80),
+    "杭州": (30.27, 120.16),
+    "合肥": (31.82, 117.23),
+    "福州": (26.07, 119.30),
+    "南昌": (28.68, 115.86),
+    "济南": (36.65, 117.12),
+    "郑州": (34.75, 113.63),
+    "武汉": (30.59, 114.30),
+    "长沙": (28.23, 112.94),
+    "广州": (23.13, 113.26),
+    "南宁": (22.82, 108.37),
+    "海口": (20.02, 110.35),
+    "成都": (30.57, 104.07),
+    "贵阳": (26.65, 106.63),
+    "昆明": (25.04, 102.68),
+    "拉萨": (29.65, 91.17),
+    "西安": (34.26, 108.94),
+    "兰州": (36.06, 103.83),
+    "西宁": (36.62, 101.78),
+    "银川": (38.47, 106.23),
+    "乌鲁木齐": (43.82, 87.60),
+    "台北": (25.03, 121.56),
+    "香港": (22.32, 114.17),
+    "澳门": (22.20, 113.55),
+    # 计划单列市
+    "深圳": (22.54, 114.06),
+    "厦门": (24.48, 118.09),
+    "宁波": (29.87, 121.55),
+    "青岛": (36.07, 120.38),
+    "大连": (38.91, 121.62),
+    # 地级市
+    "常德": (29.03, 111.70),
+    "吉首": (28.31, 109.73),
+    "苏州": (31.30, 120.59),
+    "东莞": (22.82, 113.75),
+    "佛山": (23.03, 113.12),
+    "温州": (28.00, 120.70),
+    "无锡": (31.49, 120.31),
+    "珠海": (22.27, 113.57),
+    "中山": (22.52, 113.38),
+    "惠州": (23.11, 114.42),
+    "泉州": (24.88, 118.59),
+    "南通": (32.00, 120.90),
+    "徐州": (34.27, 117.19),
+    "烟台": (37.46, 121.45),
+    "洛阳": (34.62, 112.45),
+    "唐山": (39.63, 118.18),
+    "芜湖": (31.35, 118.43),
+    "桂林": (25.27, 110.29),
+    "绍兴": (30.00, 120.58),
+    "嘉兴": (30.77, 120.76),
+    "扬州": (32.39, 119.42),
+    "岳阳": (29.37, 113.13),
+    "襄阳": (32.01, 112.12),
+    "宜昌": (30.70, 111.29),
+    "九江": (29.71, 116.00),
+    "赣州": (25.85, 114.93),
+    "遵义": (27.73, 106.92),
+    "柳州": (24.33, 109.41),
+    "邯郸": (36.62, 114.54),
 }
 
 
@@ -191,6 +283,61 @@ class WeatherService:
             "icon": get_weather_icon(current["weatherCode"]),
             "forecast": self._parse_forecast(raw.get("weather", [])),
         }
+
+    def get_city_coords(self, city: str):
+        """获取 10 天预报所需经纬度"""
+        city = city.strip()
+        if city in CITY_COORDS:
+            return CITY_COORDS[city]
+        return None
+
+    def get_10day_forecast(self, city: str) -> list:
+        """获取未来 10 天天气预报（Open-Meteo 免费 API）"""
+        coords = self.get_city_coords(city)
+        if not coords:
+            return []
+
+        params = {
+            "latitude": coords[0],
+            "longitude": coords[1],
+            "daily": (
+                "temperature_2m_max,temperature_2m_min,"
+                "weathercode,windspeed_10m_max,precipitation_probability_max"
+            ),
+            "timezone": "Asia/Shanghai",
+            "forecast_days": 10,
+        }
+        resp = self._client.get(OPEN_METEO_URL, params=params)
+        resp.raise_for_status()
+        data = resp.json()
+        return self._parse_10day_forecast(data)
+
+    def _parse_10day_forecast(self, data: dict) -> list:
+        """解析 Open-Meteo 10 天预报数据"""
+        from datetime import datetime
+
+        weekdays_cn = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
+        daily = data["daily"]
+        forecast = []
+
+        for i in range(len(daily["time"])):
+            dt = datetime.strptime(daily["time"][i], "%Y-%m-%d")
+            weekday = weekdays_cn[dt.weekday()]
+            wc = daily["weathercode"][i]
+            icon, desc = WMO_CODES.get(wc, ("🌡", f"未知({wc})"))
+
+            forecast.append({
+                "date": daily["time"][i],
+                "weekday": weekday,
+                "max_temp": daily["temperature_2m_max"][i],
+                "min_temp": daily["temperature_2m_min"][i],
+                "icon": icon,
+                "desc": desc,
+                "wind_speed": daily["windspeed_10m_max"][i],
+                "precip_prob": daily.get("precipitation_probability_max", [None])[i],
+            })
+
+        return forecast
 
     def _parse_forecast(self, weather_list: list) -> list:
         """解析 3-5 天天气预报"""

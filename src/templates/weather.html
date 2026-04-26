@@ -43,7 +43,7 @@
 
 {% if weather.forecast %}
 <div class="forecast-section">
-    <h3>📅 未来天气预报</h3>
+    <h3>📅 近 3 天预报</h3>
     <div class="forecast-grid">
         {% for day in weather.forecast %}
         <div class="forecast-card">
@@ -58,6 +58,32 @@
             <div class="forecast-extra">
                 <span>💧 {{ day.humidity }}%</span>
                 <span>💨 {{ day.wind_speed }} km/h</span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% if weather.forecast_10day %}
+<div class="forecast-section forecast-10day-section">
+    <h3>📅 未来 10 天预报</h3>
+    <div class="forecast-10day-grid">
+        {% for day in weather.forecast_10day %}
+        <div class="forecast-card forecast-10day-card {% if loop.index <= 3 %}f10-highlight{% endif %}">
+            <div class="forecast-day">{{ day.weekday }}</div>
+            <div class="forecast-date">{{ day.date[5:] }}</div>
+            <div class="forecast-icon">{{ day.icon }}</div>
+            <div class="forecast-desc f10-desc">{{ day.desc }}</div>
+            <div class="forecast-temp">
+                <span class="forecast-max">{{ "%.0f"|format(day.max_temp) }}°</span>
+                <span class="forecast-min">{{ "%.0f"|format(day.min_temp) }}°</span>
+            </div>
+            <div class="forecast-extra">
+                {% if day.precip_prob is not none %}
+                <span>💧 {{ "%.0f"|format(day.precip_prob) }}%</span>
+                {% endif %}
+                <span>💨 {{ "%.0f"|format(day.wind_speed) }} km/h</span>
             </div>
         </div>
         {% endfor %}

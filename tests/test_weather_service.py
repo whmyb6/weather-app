@@ -2,7 +2,7 @@
 import json
 import pytest
 from pathlib import Path
-from src.weather_service import WeatherService, get_weather_icon, normalize_city_name, CHINESE_CITIES
+from src.weather_service import WeatherService, get_weather_icon, normalize_city_name, CHINESE_CITIES, WMO_CODES
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
@@ -11,6 +11,12 @@ FIXTURES_DIR = Path(__file__).parent / "fixtures"
 def mock_response():
     with open(FIXTURES_DIR / "weather_response.json") as f:
         return json.load(f)
+
+
+@pytest.fixture
+def mock_10day_response():
+    with open(FIXTURES_DIR / "open_meteo_response.json") as f:
+        return f.read()
 
 
 @pytest.fixture
@@ -135,3 +141,50 @@ def test_chinese_cities_contains_major_cities():
     for city in major:
         assert city in CHINESE_CITIES, f"缺少 {city}"
         assert ",China" in CHINESE_CITIES[city] or ",Taiwan" in CHINESE_CITIES[city]
+
+
+def test_10day_forecast_returns_10_days(mock_10day_response):
+    """验证 10 天预报返回正确天数"""
+    svc = WeatherService()
+    data = json.loads(mock_10day_response)
+    result = svc._parse_10day_forecast(data)
+    assert len(result) == 10
+
+
+def test_10day_forecast_required_fields(mock_10day_response):
+    """验证每个预报日包含必要字段"""
+    svc = WeatherService()
+    data = json.loads(mock_10day_response)
+    result = svc._parse_10day_forecast(data)
+
+    for day in result:
+        assert "date" in day
+        assert "weekday" in day
+        assert "max_temp" in day
+        assert "min_temp" in day
+        assert "desc" in day
+        assert "icon" in day
+        assert "wind_speed" in day
+
+
+def test_10day_forecast_returns_empty_for_unknown_city(service):
+    """验证未知城市返回空列表"""
+    result = service.get_10day_forecast("SomeUnknownCityXYZ")
+    assert result == []
+
+
+def test_wmo_codes_have_icon_and_desc():
+    """验证 WMO 代码映射包含图标和描述"""
+    for code, (icon, desc) in WMO_CODES.items():
+        assert isinstance(code, int)
+        assert isinstance(icon, str) and len(icon) > 0
+        assert isinstance(desc, str) and len(desc) > 0
+
+
+def test_jishou_10day_coords():
+    """验证吉首的经纬度映射正确"""
+    from src.weather_service import CITY_COORDS
+    assert "吉首" in CITY_COORDS
+    lat, lon = CITY_COORDS["吉首"]
+    assert abs(lat - 28.31) < 0.01
+    assert abs(lon - 109.73) < 0.01
