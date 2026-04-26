@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="weather-header">
-    <h2>{{ weather.city }}</h2>
+    <h2>{{ weather.icon }} {{ weather.city }}</h2>
     <span class="country">{{ weather.country }}</span>
 </div>
 
@@ -40,6 +40,30 @@
         <div class="value">{{ weather.uv_index }}</div>
     </div>
 </div>
+
+{% if weather.forecast %}
+<div class="forecast-section">
+    <h3>📅 未来天气预报</h3>
+    <div class="forecast-grid">
+        {% for day in weather.forecast %}
+        <div class="forecast-card">
+            <div class="forecast-day">{{ day.weekday }}</div>
+            <div class="forecast-date">{{ day.date[5:] }}</div>
+            <div class="forecast-icon">{{ day.icon }}</div>
+            <div class="forecast-desc">{{ day.desc }}</div>
+            <div class="forecast-temp">
+                <span class="forecast-max">{{ day.max_temp }}°</span>
+                <span class="forecast-min">{{ day.min_temp }}°</span>
+            </div>
+            <div class="forecast-extra">
+                <span>💧 {{ day.humidity }}%</span>
+                <span>💨 {{ day.wind_speed }} km/h</span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
 
 <a href="/" class="back-link">← 返回查询</a>
 {% endblock %}
