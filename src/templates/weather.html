@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}{{ weather.city }}天气 - 天气预报{% endblock %}
+
+{% block content %}
+<div class="weather-header">
+    <h2>{{ weather.city }}</h2>
+    <span class="country">{{ weather.country }}</span>
+</div>
+
+<div class="weather-main">
+    <div class="temp">{{ weather.temp_c }}°C</div>
+    <div class="desc">{{ weather.weather_desc }}</div>
+    <div class="feels-like">体感温度 {{ weather.feels_like_c }}°C</div>
+</div>
+
+<div class="weather-details">
+    <div class="detail-item">
+        <div class="label">湿度</div>
+        <div class="value">{{ weather.humidity }}%</div>
+    </div>
+    <div class="detail-item">
+        <div class="label">风速</div>
+        <div class="value">{{ weather.wind_speed_kmh }} km/h</div>
+    </div>
+    <div class="detail-item">
+        <div class="label">风向</div>
+        <div class="value">{{ weather.wind_dir }}</div>
+    </div>
+    <div class="detail-item">
+        <div class="label">能见度</div>
+        <div class="value">{{ weather.visibility_km }} km</div>
+    </div>
+    <div class="detail-item">
+        <div class="label">气压</div>
+        <div class="value">{{ weather.pressure_mb }} mb</div>
+    </div>
+    <div class="detail-item">
+        <div class="label">紫外线</div>
+        <div class="value">{{ weather.uv_index }}</div>
+    </div>
+</div>
+
+<a href="/" class="back-link">← 返回查询</a>
+{% endblock %}

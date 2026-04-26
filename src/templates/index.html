@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}天气预报 - 查询天气{% endblock %}
+
+{% block content %}
+<h1>🌤 天气预报</h1>
+
+<form class="search-form" action="/weather" method="post">
+    <input type="text" name="city" placeholder="输入城市名称（如：北京、London、Tokyo）" required>
+    <button type="submit">查询</button>
+</form>
+
+{% if error %}
+<div class="error">{{ error }}</div>
+{% endif %}
+
+<p class="loading">输入城市名，查询实时天气信息</p>
+{% endblock %}
