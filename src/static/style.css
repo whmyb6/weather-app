@@ -349,7 +349,7 @@ h1 {
 
 .hourly-grid {
     display: grid;
-    grid-template-columns: repeat(8, 1fr);
+    grid-template-columns: repeat(6, 1fr);
     gap: 0.4rem;
     overflow-x: auto;
     padding-bottom: 0.3rem;
@@ -395,12 +395,12 @@ h1 {
 
 @media (max-width: 600px) {
     .hourly-grid {
-        grid-template-columns: repeat(6, 1fr);
+        grid-template-columns: repeat(4, 1fr);
     }
 }
 
 @media (max-width: 400px) {
     .hourly-grid {
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: repeat(3, 1fr);
     }
 }
