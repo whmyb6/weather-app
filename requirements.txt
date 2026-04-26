@@ -5,3 +5,4 @@ jinja2>=3.1.0
 python-multipart>=0.0.9
 pytest>=8.0.0
 pytest-asyncio>=0.21.0
+# starlette<1.0 因兼容性原因固定 (jinja2 LRUCache issue)
