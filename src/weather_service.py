@@ -5,6 +5,7 @@ from typing import Optional
 
 WTTR_IN_URL = "https://wttr.in/{city}?format=j1"
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
+SEASONAL_URL = "https://seasonal-api.open-meteo.com/v1/seasonal"
 
 # WMO 天气代码 → 中文描述 + 图标
 WMO_CODES = {
@@ -321,6 +322,54 @@ class WeatherService:
         forecast = []
 
         for i in range(len(daily["time"])):
+            dt = datetime.strptime(daily["time"][i], "%Y-%m-%d")
+            weekday = weekdays_cn[dt.weekday()]
+            wc = daily["weathercode"][i]
+            icon, desc = WMO_CODES.get(wc, ("🌡", f"未知({wc})"))
+
+            forecast.append({
+                "date": daily["time"][i],
+                "weekday": weekday,
+                "max_temp": daily["temperature_2m_max"][i],
+                "min_temp": daily["temperature_2m_min"][i],
+                "icon": icon,
+                "desc": desc,
+                "wind_speed": daily["windspeed_10m_max"][i],
+                "precip_prob": daily.get("precipitation_probability_max", [None])[i],
+            })
+
+        return forecast
+
+    def get_30day_forecast(self, city: str) -> list:
+        """获取未来 30 天天气预报（Open-Meteo Seasonal API）"""
+        coords = self.get_city_coords(city)
+        if not coords:
+            return []
+
+        params = {
+            "latitude": coords[0],
+            "longitude": coords[1],
+            "daily": (
+                "temperature_2m_max,temperature_2m_min,"
+                "weathercode,precipitation_probability_max,windspeed_10m_max"
+            ),
+            "timezone": "Asia/Shanghai",
+            "forecast_days": 30,
+        }
+        resp = self._client.get(SEASONAL_URL, params=params)
+        resp.raise_for_status()
+        data = resp.json()
+        return self._parse_30day_forecast(data)
+
+    def _parse_30day_forecast(self, data: dict) -> list:
+        """解析 Open-Meteo Seasonal 30 天预报数据"""
+        from datetime import datetime
+
+        weekdays_cn = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
+        daily = data["daily"]
+        forecast = []
+
+        for i in range(min(30, len(daily["time"]))):
             dt = datetime.strptime(daily["time"][i], "%Y-%m-%d")
             weekday = weekdays_cn[dt.weekday()]
             wc = daily["weathercode"][i]

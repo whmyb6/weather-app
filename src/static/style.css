@@ -276,3 +276,43 @@ h1 {
         grid-template-columns: repeat(2, 1fr);
     }
 }
+
+/* 30天预报 */
+.forecast-30day-section {
+    border-top: 2px solid #e0e0e0;
+    margin-top: 1.5rem;
+    padding-top: 1.5rem;
+}
+
+.forecast-30day-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 0.4rem;
+}
+
+.forecast-30day-card {
+    padding: 0.4rem 0.2rem;
+    font-size: 0.85em;
+}
+
+.forecast-30day-card .f30-desc {
+    font-size: 0.6rem;
+    min-height: 1rem;
+}
+
+.f30-highlight {
+    background: #eef2ff;
+    border: 1px solid #c7d2fe;
+}
+
+@media (max-width: 700px) {
+    .forecast-30day-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
+
+@media (max-width: 450px) {
+    .forecast-30day-grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}

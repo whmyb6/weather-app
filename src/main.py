@@ -55,6 +55,13 @@ async def get_weather(request: Request, city: str = Form(default="")):
             forecast_10day = []
         weather["forecast_10day"] = forecast_10day
 
+        # 获取 30 天预报（Open-Meteo Seasonal）
+        try:
+            forecast_30day = service.get_30day_forecast(city)
+        except Exception:
+            forecast_30day = []
+        weather["forecast_30day"] = forecast_30day
+
         return render("weather.html", request=request, weather=weather)
     except Exception as e:
         return render("index.html", request=request, error=f"查询失败：{str(e)}")

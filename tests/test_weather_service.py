@@ -20,6 +20,12 @@ def mock_10day_response():
 
 
 @pytest.fixture
+def mock_30day_response():
+    with open(FIXTURES_DIR / "seasonal_response.json") as f:
+        return f.read()
+
+
+@pytest.fixture
 def service():
     svc = WeatherService()
     yield svc
@@ -188,3 +194,33 @@ def test_jishou_10day_coords():
     lat, lon = CITY_COORDS["吉首"]
     assert abs(lat - 28.31) < 0.01
     assert abs(lon - 109.73) < 0.01
+
+
+def test_30day_forecast_returns_30_days(mock_30day_response):
+    """验证 30 天预报返回正确天数"""
+    svc = WeatherService()
+    data = json.loads(mock_30day_response)
+    result = svc._parse_30day_forecast(data)
+    assert len(result) == 30
+
+
+def test_30day_forecast_required_fields(mock_30day_response):
+    """验证 30 天预报每个预报日包含必要字段"""
+    svc = WeatherService()
+    data = json.loads(mock_30day_response)
+    result = svc._parse_30day_forecast(data)
+
+    for day in result:
+        assert "date" in day
+        assert "weekday" in day
+        assert "max_temp" in day
+        assert "min_temp" in day
+        assert "desc" in day
+        assert "icon" in day
+        assert "wind_speed" in day
+
+
+def test_30day_forecast_returns_empty_for_unknown_city(service):
+    """验证未知城市 30 天预报返回空列表"""
+    result = service.get_30day_forecast("SomeUnknownCityXYZ")
+    assert result == []
