@@ -46,7 +46,7 @@ async def get_weather(request: Request, city: str = Form(default=""), days: int 
             pass  # 不是乱码，原样使用
 
         raw = service.get_weather(city)
-        weather = service.parse_weather(raw)
+        weather = service.parse_weather(raw, raw_city=city)
 
         # 获取逐小时预报（今日+明日）
         try:

@@ -4,8 +4,12 @@
 
 {% block content %}
 <div class="weather-header">
-    <h2>{{ weather.icon }} {{ weather.city }}</h2>
-    <span class="country">{{ weather.country }}</span>
+    <h2>{{ weather.icon }} {{ weather.city_cn }}</h2>
+    {% if weather.province %}
+    <span class="country">{{ weather.country_cn }}，{{ weather.province }}，{{ weather.city_cn }}</span>
+    {% else %}
+    <span class="country">{{ weather.country_cn }}，{{ weather.city_cn }}</span>
+    {% endif %}
 </div>
 
 <div class="weather-main">

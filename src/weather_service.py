@@ -98,6 +98,83 @@ CHINESE_CITIES = {
     "邯郸": "Handan,China",
 }
 
+# 中文城市名 → 省份（用于中文展示）
+# 覆盖 CHINESE_CITIES 中的所有城市
+CITY_PROVINCE = {
+    # 直辖市
+    "北京": "北京市",
+    "上海": "上海市",
+    "天津": "天津市",
+    "重庆": "重庆市",
+    # 省会
+    "石家庄": "河北省",
+    "太原": "山西省",
+    "呼和浩特": "内蒙古自治区",
+    "沈阳": "辽宁省",
+    "长春": "吉林省",
+    "哈尔滨": "黑龙江省",
+    "南京": "江苏省",
+    "杭州": "浙江省",
+    "合肥": "安徽省",
+    "福州": "福建省",
+    "南昌": "江西省",
+    "济南": "山东省",
+    "郑州": "河南省",
+    "武汉": "湖北省",
+    "长沙": "湖南省",
+    "广州": "广东省",
+    "南宁": "广西壮族自治区",
+    "海口": "海南省",
+    "成都": "四川省",
+    "贵阳": "贵州省",
+    "昆明": "云南省",
+    "拉萨": "西藏自治区",
+    "西安": "陕西省",
+    "兰州": "甘肃省",
+    "西宁": "青海省",
+    "银川": "宁夏回族自治区",
+    "乌鲁木齐": "新疆维吾尔自治区",
+    "台北": "台湾省",
+    "香港": "香港特别行政区",
+    "澳门": "澳门特别行政区",
+    # 计划单列市
+    "深圳": "广东省",
+    "厦门": "福建省",
+    "宁波": "浙江省",
+    "青岛": "山东省",
+    "大连": "辽宁省",
+    # 地级市
+    "常德": "湖南省",
+    "吉首": "湖南省",
+    "苏州": "江苏省",
+    "东莞": "广东省",
+    "佛山": "广东省",
+    "温州": "浙江省",
+    "无锡": "江苏省",
+    "珠海": "广东省",
+    "中山": "广东省",
+    "惠州": "广东省",
+    "泉州": "福建省",
+    "南通": "江苏省",
+    "徐州": "江苏省",
+    "烟台": "山东省",
+    "洛阳": "河南省",
+    "唐山": "河北省",
+    "芜湖": "安徽省",
+    "桂林": "广西壮族自治区",
+    "绍兴": "浙江省",
+    "嘉兴": "浙江省",
+    "扬州": "江苏省",
+    "岳阳": "湖南省",
+    "襄阳": "湖北省",
+    "宜昌": "湖北省",
+    "九江": "江西省",
+    "赣州": "江西省",
+    "遵义": "贵州省",
+    "柳州": "广西壮族自治区",
+    "邯郸": "河北省",
+}
+
 # 中文城市名 → 经纬度（用于 Open-Meteo 10天预报 API）
 CITY_COORDS = {
     # 直辖市
@@ -185,6 +262,52 @@ def normalize_city_name(city: str) -> str:
     return city
 
 
+# 英文城市名（小写）→ 中文城市名（反向映射）
+def _build_cn_city_map() -> dict:
+    """根据 CHINESE_CITIES 构建 英文→中文 反向映射"""
+    mapping = {}
+    for cn_name, en_name in CHINESE_CITIES.items():
+        en_city = en_name.split(",")[0].strip().lower()
+        mapping[en_city] = cn_name
+    return mapping
+
+
+EN_TO_CN_CITY = _build_cn_city_map()
+
+
+def get_city_info(city: str) -> dict:
+    """获取城市的中文展示信息，支持中文/英文输入"""
+    city = city.strip()
+    # 如果输入是中文名
+    if city in CHINESE_CITIES:
+        cn_name = city
+        province = CITY_PROVINCE.get(city, "")
+    else:
+        # 尝试英文名反查
+        en_key = city.split(",")[0].strip().lower()
+        cn_name = EN_TO_CN_CITY.get(en_key, city)
+        province = CITY_PROVINCE.get(cn_name, "")
+    
+    # 直辖市/特别行政区直接显示
+    if province in ("北京市", "上海市", "天津市", "重庆市",
+                    "香港特别行政区", "澳门特别行政区"):
+        country_cn = "中国"
+        display_province = province if province in ("香港特别行政区", "澳门特别行政区") else ""
+        # 但 province 值不变，country_cn 始终是"中国"
+    elif province in ("台湾省",):
+        country_cn = "中国"
+        display_province = province
+    else:
+        country_cn = "中国"
+        display_province = province
+    
+    return {
+        "city_cn": cn_name,
+        "province": display_province,
+        "country_cn": country_cn,
+    }
+
+
 # 天气代码 → 天气图标映射
 WEATHER_ICONS = {
     "113": "☀️",   # Sunny/Clear
@@ -260,14 +383,20 @@ class WeatherService:
         resp.raise_for_status()
         return resp.json()
 
-    def parse_weather(self, raw: dict) -> dict:
+    def parse_weather(self, raw: dict, raw_city: str = "") -> dict:
         """从原始 API 响应中提取关键天气信息"""
         current = raw["current_condition"][0]
         location = raw["nearest_area"][0]
 
+        # 中文字段
+        city_info = get_city_info(raw_city) if raw_city else {}
+
         return {
             "city": location["areaName"][0]["value"],
             "country": location["country"][0]["value"],
+            "city_cn": city_info.get("city_cn", location["areaName"][0]["value"]),
+            "province": city_info.get("province", ""),
+            "country_cn": city_info.get("country_cn", location["country"][0]["value"]),
             "temp_c": current["temp_C"],
             "temp_f": current["temp_F"],
             "feels_like_c": current["FeelsLikeC"],

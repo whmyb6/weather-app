@@ -2,7 +2,7 @@
 import json
 import pytest
 from pathlib import Path
-from src.weather_service import WeatherService, get_weather_icon, normalize_city_name, CHINESE_CITIES, WMO_CODES
+from src.weather_service import WeatherService, get_weather_icon, normalize_city_name, CHINESE_CITIES, WMO_CODES, CITY_PROVINCE, get_city_info
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
@@ -324,3 +324,59 @@ def test_hourly_parse_required_fields():
         assert "temp" in h
         assert "icon" in h
         assert "desc" in h
+
+
+def test_city_info_chinese():
+    """验证中文城市返回正确的中文信息"""
+    info = get_city_info("常德")
+    assert info["city_cn"] == "常德"
+    assert info["province"] == "湖南省"
+    assert info["country_cn"] == "中国"
+
+
+def test_city_info_beijing():
+    """验证直辖市中文信息"""
+    info = get_city_info("北京")
+    assert info["city_cn"] == "北京"
+    assert info["province"] == ""
+    assert info["country_cn"] == "中国"
+
+
+def test_city_info_jishou():
+    """验证吉首中文信息"""
+    info = get_city_info("吉首")
+    assert info["city_cn"] == "吉首"
+    assert info["province"] == "湖南省"
+    assert info["country_cn"] == "中国"
+
+
+def test_city_info_english():
+    """验证英文城市名反向查找"""
+    info = get_city_info("Changde,China")
+    assert info["city_cn"] == "常德"
+    assert info["province"] == "湖南省"
+
+
+def test_city_info_hongkong():
+    """验证香港特别行政区信息"""
+    info = get_city_info("香港")
+    assert info["city_cn"] == "香港"
+    assert info["province"] == "香港特别行政区"
+    assert info["country_cn"] == "中国"
+
+
+def test_parse_weather_has_cn_fields(mock_response):
+    """验证 parse_weather 包含中文字段"""
+    svc = WeatherService()
+    result = svc.parse_weather(mock_response, raw_city="北京")
+    assert "city_cn" in result
+    assert result["city_cn"] == "北京"
+    assert "province" in result
+    assert "country_cn" in result
+    assert result["country_cn"] == "中国"
+
+
+def test_city_province_has_all_cities():
+    """验证所有 CHINESE_CITIES 在 CITY_PROVINCE 中都有映射"""
+    for cn in CHINESE_CITIES:
+        assert cn in CITY_PROVINCE, f"CITY_PROVINCE 缺少 {cn}"
