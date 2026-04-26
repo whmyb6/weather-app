@@ -2,7 +2,7 @@
 import json
 import pytest
 from pathlib import Path
-from src.weather_service import WeatherService, get_weather_icon
+from src.weather_service import WeatherService, get_weather_icon, normalize_city_name, CHINESE_CITIES
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
@@ -109,3 +109,29 @@ def test_parse_weather_icon_not_empty(mock_response):
     result = svc.parse_weather(mock_response)
     assert result["icon"] != ""
     assert result["forecast"][0]["icon"] != ""
+
+
+def test_normalize_city_known_chinese():
+    """验证已知中文城市正确转换"""
+    assert normalize_city_name("北京") == "Beijing,China"
+    assert normalize_city_name("常德") == "Changde,China"
+    assert normalize_city_name("上海") == "Shanghai,China"
+
+
+def test_normalize_city_unknown_keeps_original():
+    """验证未知城市名原样保留"""
+    assert normalize_city_name("Tokyo") == "Tokyo"
+    assert normalize_city_name("London,UK") == "London,UK"
+
+
+def test_normalize_city_strips_whitespace():
+    """验证中文城市名前后空格被去除"""
+    assert normalize_city_name("  北京  ") == "Beijing,China"
+
+
+def test_chinese_cities_contains_major_cities():
+    """验证映射表包含主要城市"""
+    major = ["北京", "上海", "广州", "深圳", "成都", "武汉", "杭州", "南京", "西安", "长沙", "常德"]
+    for city in major:
+        assert city in CHINESE_CITIES, f"缺少 {city}"
+        assert ",China" in CHINESE_CITIES[city] or ",Taiwan" in CHINESE_CITIES[city]

@@ -5,6 +5,93 @@ from typing import Optional
 
 WTTR_IN_URL = "https://wttr.in/{city}?format=j1"
 
+# 中文城市名 → wttr.in 可识别的英文名
+# wttr.in 对部分中文城市名返回 500，需要预先转换
+CHINESE_CITIES = {
+    # 直辖市
+    "北京": "Beijing,China",
+    "上海": "Shanghai,China",
+    "天津": "Tianjin,China",
+    "重庆": "Chongqing,China",
+    # 省会城市
+    "石家庄": "Shijiazhuang,China",
+    "太原": "Taiyuan,China",
+    "呼和浩特": "Hohhot,China",
+    "沈阳": "Shenyang,China",
+    "长春": "Changchun,China",
+    "哈尔滨": "Harbin,China",
+    "南京": "Nanjing,China",
+    "杭州": "Hangzhou,China",
+    "合肥": "Hefei,China",
+    "福州": "Fuzhou,China",
+    "南昌": "Nanchang,China",
+    "济南": "Jinan,China",
+    "郑州": "Zhengzhou,China",
+    "武汉": "Wuhan,China",
+    "长沙": "Changsha,China",
+    "广州": "Guangzhou,China",
+    "南宁": "Nanning,China",
+    "海口": "Haikou,China",
+    "成都": "Chengdu,China",
+    "贵阳": "Guiyang,China",
+    "昆明": "Kunming,China",
+    "拉萨": "Lhasa,China",
+    "西安": "Xian,China",
+    "兰州": "Lanzhou,China",
+    "西宁": "Xining,China",
+    "银川": "Yinchuan,China",
+    "乌鲁木齐": "Urumqi,China",
+    "台北": "Taipei,Taiwan",
+    "香港": "Hongkong,China",
+    "澳门": "Macau,China",
+    # 计划单列市
+    "深圳": "Shenzhen,China",
+    "厦门": "Xiamen,China",
+    "宁波": "Ningbo,China",
+    "青岛": "Qingdao,China",
+    "大连": "Dalian,China",
+    # 地级市
+    "常德": "Changde,China",
+    "苏州": "Suzhou,China",
+    "东莞": "Dongguan,China",
+    "佛山": "Foshan,China",
+    "温州": "Wenzhou,China",
+    "无锡": "Wuxi,China",
+    "珠海": "Zhuhai,China",
+    "中山": "Zhongshan,China",
+    "惠州": "Huizhou,China",
+    "泉州": "Quanzhou,China",
+    "南通": "Nantong,China",
+    "徐州": "Xuzhou,China",
+    "烟台": "Yantai,China",
+    "洛阳": "Luoyang,China",
+    "唐山": "Tangshan,China",
+    "芜湖": "Wuhu,China",
+    "桂林": "Guilin,China",
+    "绍兴": "Shaoxing,China",
+    "嘉兴": "Jiaxing,China",
+    "扬州": "Yangzhou,China",
+    "岳阳": "Yueyang,China",
+    "襄阳": "Xiangyang,China",
+    "宜昌": "Yichang,China",
+    "九江": "Jiujiang,China",
+    "赣州": "Ganzhou,China",
+    "遵义": "Zunyi,China",
+    "柳州": "Liuzhou,China",
+    "邯郸": "Handan,China",
+}
+
+
+def normalize_city_name(city: str) -> str:
+    """将中文城市名转换为 wttr.in 可识别的英文名"""
+    city = city.strip()
+    # 如果在映射表中，直接返回
+    if city in CHINESE_CITIES:
+        return CHINESE_CITIES[city]
+    # 否则原样返回，让 wttr.in 自己处理
+    return city
+
+
 # 天气代码 → 天气图标映射
 WEATHER_ICONS = {
     "113": "☀️",   # Sunny/Clear
@@ -74,7 +161,8 @@ class WeatherService:
 
     def get_weather(self, city: str) -> dict:
         """获取指定城市的实时天气数据"""
-        url = WTTR_IN_URL.format(city=city.strip())
+        city_name = normalize_city_name(city)
+        url = WTTR_IN_URL.format(city=city_name)
         resp = self._client.get(url)
         resp.raise_for_status()
         return resp.json()
