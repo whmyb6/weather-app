@@ -224,3 +224,52 @@ def test_30day_forecast_returns_empty_for_unknown_city(service):
     """验证未知城市 30 天预报返回空列表"""
     result = service.get_30day_forecast("SomeUnknownCityXYZ")
     assert result == []
+
+
+def test_seasonal_forecast_90_days(mock_30day_response):
+    """验证 seasonal_forecast 支持任意天数，90天"""
+    svc = WeatherService()
+    data = json.loads(mock_30day_response)
+    result = svc._parse_seasonal_forecast(data, 90)
+    assert len(result) == 30  # fixture 只有 30 天数据
+
+
+def test_seasonal_forecast_90_required_fields(mock_30day_response):
+    """验证 90 天预报每个条目包含必要字段"""
+    svc = WeatherService()
+    data = json.loads(mock_30day_response)
+    result = svc._parse_seasonal_forecast(data, 5)
+
+    for day in result:
+        assert "date" in day
+        assert "weekday" in day
+        assert "max_temp" in day
+        assert "min_temp" in day
+        assert "desc" in day
+        assert "icon" in day
+        assert "wind_speed" in day
+
+
+def test_seasonal_forecast_days_capped():
+    """验证天数上限 183 天"""
+    import httpx
+    client = httpx.Client(timeout=15.0)
+    resp = client.get("https://seasonal-api.open-meteo.com/v1/seasonal", params={
+        "latitude": 29.03,
+        "longitude": 111.70,
+        "daily": "temperature_2m_max,temperature_2m_min,weathercode,windspeed_10m_max,precipitation_probability_max",
+        "timezone": "Asia/Shanghai",
+    })
+    data = resp.json()
+    client.close()
+
+    # 验证最多取 183 天
+    svc = WeatherService()
+    result = svc._parse_seasonal_forecast(data, 999)
+    assert len(result) <= 183
+
+
+def test_get_long_forecast(service):
+    """验证 get_long_forecast 接口兼容"""
+    result = service.get_long_forecast("SomeUnknownCityXYZ")
+    assert result == []

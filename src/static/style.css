@@ -40,6 +40,22 @@ h1 {
     margin-bottom: 1.5rem;
 }
 
+.days-select {
+    padding: 0.8rem 0.6rem;
+    border: 2px solid #e0e0e0;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    outline: none;
+    background: white;
+    cursor: pointer;
+    transition: border-color 0.2s;
+    min-width: 80px;
+}
+
+.days-select:focus {
+    border-color: #667eea;
+}
+
 .search-form input {
     flex: 1;
     padding: 0.8rem 1rem;
@@ -277,42 +293,42 @@ h1 {
     }
 }
 
-/* 30天预报 */
-.forecast-30day-section {
+/* 长期预报（通用，30天/90天/更多） */
+.forecast-long-section {
     border-top: 2px solid #e0e0e0;
     margin-top: 1.5rem;
     padding-top: 1.5rem;
 }
 
-.forecast-30day-grid {
+.forecast-long-grid {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: 0.4rem;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 0.3rem;
 }
 
-.forecast-30day-card {
-    padding: 0.4rem 0.2rem;
-    font-size: 0.85em;
+.forecast-long-card {
+    padding: 0.4rem 0.15rem;
+    font-size: 0.8em;
 }
 
-.forecast-30day-card .f30-desc {
-    font-size: 0.6rem;
-    min-height: 1rem;
+.forecast-long-card .flong-desc {
+    font-size: 0.55rem;
+    min-height: 0.9rem;
 }
 
-.f30-highlight {
+.flong-highlight {
     background: #eef2ff;
     border: 1px solid #c7d2fe;
 }
 
 @media (max-width: 700px) {
-    .forecast-30day-grid {
+    .forecast-long-grid {
         grid-template-columns: repeat(4, 1fr);
     }
 }
 
 @media (max-width: 450px) {
-    .forecast-30day-grid {
+    .forecast-long-grid {
         grid-template-columns: repeat(3, 1fr);
     }
 }

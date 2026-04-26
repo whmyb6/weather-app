@@ -7,6 +7,12 @@
 
 <form class="search-form" action="/weather" method="post">
     <input type="text" name="city" placeholder="输入城市名称（如：北京、London、Tokyo）" required>
+    <select name="days" class="days-select">
+        <option value="16">16天</option>
+        <option value="30" selected>30天</option>
+        <option value="90">90天</option>
+        <option value="183">183天（半年）</option>
+    </select>
     <button type="submit">查询</button>
 </form>
 

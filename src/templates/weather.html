@@ -65,16 +65,16 @@
 </div>
 {% endif %}
 
-{% if weather.forecast_30day %}
-<div class="forecast-section forecast-30day-section">
-    <h3>📅 未来 {{ weather.forecast_30day|length }} 天预报</h3>
-    <div class="forecast-30day-grid">
-        {% for day in weather.forecast_30day %}
-        <div class="forecast-card forecast-30day-card {% if loop.index <= 3 %}f30-highlight{% endif %}">
+{% if weather.forecast_long %}
+<div class="forecast-section forecast-long-section">
+    <h3>📅 未来 {{ weather.forecast_long|length }} 天预报</h3>
+    <div class="forecast-long-grid">
+        {% for day in weather.forecast_long %}
+        <div class="forecast-card forecast-long-card {% if loop.index <= 3 %}flong-highlight{% endif %}">
             <div class="forecast-day">{{ day.weekday }}</div>
             <div class="forecast-date">{{ day.date[5:] }}</div>
             <div class="forecast-icon">{{ day.icon }}</div>
-            <div class="forecast-desc f30-desc">{{ day.desc }}</div>
+            <div class="forecast-desc flong-desc">{{ day.desc }}</div>
             <div class="forecast-temp">
                 <span class="forecast-max">{{ "%.0f"|format(day.max_temp) }}°</span>
                 <span class="forecast-min">{{ "%.0f"|format(day.min_temp) }}°</span>

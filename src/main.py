@@ -29,7 +29,7 @@ async def index(request: Request):
 
 
 @app.post("/weather", response_class=HTMLResponse)
-async def get_weather(request: Request, city: str = Form(default="")):
+async def get_weather(request: Request, city: str = Form(default=""), days: int = Form(default=30)):
     """查询天气结果页"""
     if not city.strip():
         return render("index.html", request=request, error="请输入城市名称")
@@ -55,12 +55,13 @@ async def get_weather(request: Request, city: str = Form(default="")):
             forecast_10day = []
         weather["forecast_10day"] = forecast_10day
 
-        # 获取 30 天预报（Open-Meteo Seasonal）
+        # 获取长期预报（Open-Meteo Seasonal）
         try:
-            forecast_30day = service.get_30day_forecast(city)
+            forecast_long = service.get_seasonal_forecast(city, days)
         except Exception:
-            forecast_30day = []
-        weather["forecast_30day"] = forecast_30day
+            forecast_long = []
+        weather["forecast_long"] = forecast_long
+        weather["forecast_days"] = min(days, 183)
 
         return render("weather.html", request=request, weather=weather)
     except Exception as e:

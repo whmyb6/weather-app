@@ -340,11 +340,13 @@ class WeatherService:
 
         return forecast
 
-    def get_30day_forecast(self, city: str) -> list:
-        """获取未来 30 天天气预报（Open-Meteo Seasonal API）"""
+    def get_seasonal_forecast(self, city: str, days: int = 30) -> list:
+        """获取未来 N 天天气预报（Open-Meteo Seasonal API，最多 183 天）"""
         coords = self.get_city_coords(city)
         if not coords:
             return []
+
+        days = min(days, 183)
 
         params = {
             "latitude": coords[0],
@@ -354,12 +356,46 @@ class WeatherService:
                 "weathercode,precipitation_probability_max,windspeed_10m_max"
             ),
             "timezone": "Asia/Shanghai",
-            "forecast_days": 30,
         }
         resp = self._client.get(SEASONAL_URL, params=params)
         resp.raise_for_status()
         data = resp.json()
-        return self._parse_30day_forecast(data)
+        return self._parse_seasonal_forecast(data, days)
+
+    def get_30day_forecast(self, city: str) -> list:
+        """获取未来 30 天天气预报（兼容旧接口）"""
+        return self.get_seasonal_forecast(city, 30)
+
+    def get_long_forecast(self, city: str, days: int = 90) -> list:
+        """获取未来 N 天长期预报（Open-Meteo Seasonal API）"""
+        return self.get_seasonal_forecast(city, days)
+
+    def _parse_seasonal_forecast(self, data: dict, days: int = 30) -> list:
+        """解析 Open-Meteo Seasonal 预报数据（通用）"""
+        from datetime import datetime
+
+        weekdays_cn = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
+        daily = data["daily"]
+        forecast = []
+
+        for i in range(min(days, len(daily["time"]))):
+            dt = datetime.strptime(daily["time"][i], "%Y-%m-%d")
+            weekday = weekdays_cn[dt.weekday()]
+            wc = daily["weathercode"][i]
+            icon, desc = WMO_CODES.get(wc, ("🌡", f"未知({wc})"))
+
+            forecast.append({
+                "date": daily["time"][i],
+                "weekday": weekday,
+                "max_temp": daily["temperature_2m_max"][i],
+                "min_temp": daily["temperature_2m_min"][i],
+                "icon": icon,
+                "desc": desc,
+                "wind_speed": daily["windspeed_10m_max"][i],
+                "precip_prob": daily.get("precipitation_probability_max", [None])[i],
+            })
+
+        return forecast
 
     def _parse_30day_forecast(self, data: dict) -> list:
         """解析 Open-Meteo Seasonal 30 天预报数据"""
