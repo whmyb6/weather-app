@@ -17,31 +17,29 @@ app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
 
+def render(name: str, request: Request, **context):
+    """渲染模板（兼容新版 starlette 签名）"""
+    return templates.TemplateResponse(request, name, context)
+
+
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request):
     """首页 - 搜索表单"""
-    return templates.TemplateResponse("index.html", {"request": request})
+    return render("index.html", request=request)
 
 
 @app.post("/weather", response_class=HTMLResponse)
-async def get_weather(request: Request, city: str = Form(...)):
+async def get_weather(request: Request, city: str = Form(default="")):
     """查询天气结果页"""
     if not city.strip():
-        return templates.TemplateResponse(
-            "index.html", {"request": request, "error": "请输入城市名称"}
-        )
+        return render("index.html", request=request, error="请输入城市名称")
 
     service = WeatherService()
     try:
         raw = service.get_weather(city)
         weather = service.parse_weather(raw)
-        return templates.TemplateResponse(
-            "weather.html", {"request": request, "weather": weather}
-        )
+        return render("weather.html", request=request, weather=weather)
     except Exception as e:
-        return templates.TemplateResponse(
-            "index.html",
-            {"request": request, "error": f"查询失败：{str(e)}"},
-        )
+        return render("index.html", request=request, error=f"查询失败：{str(e)}")
     finally:
         service.close()
