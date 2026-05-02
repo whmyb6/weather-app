@@ -308,6 +308,8 @@ def test_hourly_parse_required_fields():
             "precipitation_probability": [i*5 for i in range(40)],
             "windspeed_10m": [float(i%20) for i in range(40)],
             "relative_humidity_2m": [60]*40,
+            "uv_index": [float(i%9) for i in range(40)],
+            "surface_pressure": [1013.0]*40,
         }
     }
 

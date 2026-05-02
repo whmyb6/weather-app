@@ -20,6 +20,30 @@ WMO_CODES = {
     80: ("🌦", "阵雨"), 81: ("🌧", "中阵雨"), 82: ("🌧", "大阵雨"),
     85: ("🌨", "小阵雪"), 86: ("🌨", "大阵雪"),
     95: ("⛈", "雷暴"), 96: ("⛈", "雷暴+冰雹"), 99: ("⛈", "强雷暴+冰雹"),
+    # wttr.in 自定义代码 → 中文描述 + 图标
+    113: ("☀️", "晴天"), 116: ("🌤", "大部晴朗"), 119: ("☁️", "阴天"),
+    122: ("☁️", "阴天"), 143: ("🌫", "雾"),
+    176: ("🌦", "小雨"), 179: ("🌨", "小雪"),
+    182: ("🌧", "冻雨"), 185: ("🌧", "毛毛雨"),
+    200: ("⛈", "雷暴"), 227: ("🌨", "大雪"), 230: ("🌨", "暴雪"),
+    248: ("🌫", "浓雾"), 260: ("🌫", "冻雾"),
+    263: ("🌦", "小雨"), 266: ("🌦", "毛毛雨"),
+    281: ("🌧", "冻毛毛雨"), 284: ("🌧", "冻毛毛雨"),
+    293: ("🌦", "小雨"), 296: ("🌦", "小雨"),
+    299: ("🌧", "中雨"), 302: ("🌧", "中雨"),
+    305: ("🌧", "大雨"), 308: ("🌧", "大雨"),
+    311: ("🌧", "冻雨"), 314: ("🌧", "冻雨"),
+    317: ("🌧", "冻雨"), 320: ("🌧", "冻雨"),
+    323: ("🌨", "小雪"), 326: ("🌨", "小雪"),
+    329: ("🌨", "中雪"), 332: ("🌨", "中雪"),
+    335: ("🌨", "大雪"), 338: ("🌨", "大雪"),
+    350: ("🌧", "冰雹"),
+    353: ("🌦", "小阵雨"), 356: ("🌧", "大阵雨"), 359: ("🌧", "大暴雨"),
+    362: ("🌧", "冻雨"), 365: ("🌧", "冻雨"),
+    368: ("🌨", "小阵雪"), 371: ("🌨", "大阵雪"),
+    374: ("🌧", "冰雹"), 377: ("🌧", "冰雹"),
+    386: ("⛈", "雷阵雨"), 389: ("⛈", "雷阵雨"),
+    392: ("⛈", "雷阵雪"), 395: ("⛈", "雷阵雪"),
 }
 
 # 中文城市名 → wttr.in 可识别的英文名
@@ -96,6 +120,7 @@ CHINESE_CITIES = {
     "遵义": "Zunyi,China",
     "柳州": "Liuzhou,China",
     "邯郸": "Handan,China",
+    "湘西": "Jishou,China",
 }
 
 # 中文城市名 → 省份（用于中文展示）
@@ -173,6 +198,7 @@ CITY_PROVINCE = {
     "遵义": "贵州省",
     "柳州": "广西壮族自治区",
     "邯郸": "河北省",
+    "湘西": "湖南省",
 }
 
 # 中文城市名 → 经纬度（用于 Open-Meteo 10天预报 API）
@@ -249,6 +275,7 @@ CITY_COORDS = {
     "遵义": (27.73, 106.92),
     "柳州": (24.33, 109.41),
     "邯郸": (36.62, 114.54),
+    "湘西": (28.31, 109.73),
 }
 
 
@@ -366,11 +393,22 @@ def get_weather_icon(weather_code: str) -> str:
     return WEATHER_ICONS.get(weather_code, "🌡")
 
 
+# 风向英文 → 中文映射（16方位）
+WIND_DIR_CN = {
+    "N": "北风", "NNE": "北东北风", "NE": "东北风", "ENE": "东东北风",
+    "E": "东风", "ESE": "东东南风", "SE": "东南风", "SSE": "南东南风",
+    "S": "南风", "SSW": "南西南风", "SW": "西南风", "WSW": "西西南风",
+    "W": "西风", "WNW": "西西北风", "NW": "西北风", "NNW": "北西北风",
+}
+
+
 class WeatherService:
     """封装 wttr.in API 调用"""
 
-    def __init__(self, client: Optional[httpx.Client] = None):
-        self._client = client or httpx.Client(timeout=10.0)
+    def __init__(self):
+        self._client = httpx.Client(timeout=15)
+        self._last_geo_name = ""
+        self._last_geo_name_en = ""
 
     def close(self):
         self._client.close()
@@ -404,10 +442,11 @@ class WeatherService:
             "humidity": current["humidity"],
             "wind_speed_kmh": current["windspeedKmph"],
             "wind_dir": current["winddir16Point"],
+            "wind_dir_cn": WIND_DIR_CN.get(current["winddir16Point"], current["winddir16Point"]),
             "visibility_km": current["visibility"],
             "pressure_mb": current["pressure"],
             "uv_index": current.get("uv_index", "N/A"),
-            "weather_desc": current["weatherDesc"][0]["value"],
+            "weather_desc": WMO_CODES.get(int(current["weatherCode"]), (current["weatherDesc"][0]["value"], current["weatherDesc"][0]["value"]))[1],
             "weather_code": current["weatherCode"],
             "observation_time": current["observation_time"],
             "icon": get_weather_icon(current["weatherCode"]),
@@ -419,6 +458,22 @@ class WeatherService:
         city = city.strip()
         if city in CITY_COORDS:
             return CITY_COORDS[city]
+        # 在线查询（支持英文/中文城市名）
+        import httpx as _httpx
+        import urllib.parse as _urlparse
+        try:
+            # 先用英文查，拿英文城市名做匹配
+            en_url = "https://geocoding-api.open-meteo.com/v1/search?name={}&count=1&language=en&format=json".format(_urlparse.quote(city))
+            en_resp = _httpx.get(en_url, timeout=10)
+            if en_resp.status_code == 200:
+                en_data = en_resp.json()
+                if en_data.get('results'):
+                    r = en_data['results'][0]
+                    self._last_geo_name = r.get('name', '')
+                    self._last_geo_name_en = r.get('name', '')
+                    return (r['latitude'], r['longitude'])
+        except Exception:
+            pass
         return None
 
     def get_10day_forecast(self, city: str) -> list:
@@ -502,7 +557,8 @@ class WeatherService:
             "longitude": coords[1],
             "hourly": (
                 "temperature_2m,weathercode,"
-                "precipitation_probability,windspeed_10m,relative_humidity_2m"
+                "precipitation_probability,windspeed_10m,"
+                "relative_humidity_2m,uv_index,surface_pressure"
             ),
             "timezone": "Asia/Shanghai",
             "forecast_days": 2,
@@ -523,6 +579,8 @@ class WeatherService:
         probs = hourly["precipitation_probability"]
         winds = hourly["windspeed_10m"]
         humids = hourly["relative_humidity_2m"]
+        uvs = hourly["uv_index"]
+        pressures = hourly["surface_pressure"]
 
         today_date = datetime.now().strftime("%Y-%m-%d")
         tomorrow_date = (
@@ -554,6 +612,8 @@ class WeatherService:
                 "precip_prob": probs[i],
                 "wind_speed": winds[i],
                 "humidity": humids[i],
+                "uv_index": uvs[i],
+                "pressure": pressures[i],
             }
 
             if date_str == today_date and hour >= current_hour:
@@ -644,7 +704,7 @@ class WeatherService:
                 "weekday": weekday,
                 "max_temp": day["maxtempC"],
                 "min_temp": day["mintempC"],
-                "desc": midday["weatherDesc"][0]["value"],
+                "desc": WMO_CODES.get(int(weather_code), (midday["weatherDesc"][0]["value"], midday["weatherDesc"][0]["value"]))[1],
                 "icon": get_weather_icon(weather_code),
                 "humidity": midday["humidity"],
                 "wind_speed": midday["windspeedKmph"],

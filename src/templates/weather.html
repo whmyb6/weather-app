@@ -3,7 +3,32 @@
 {% block title %}{{ weather.city }}天气 - 天气预报{% endblock %}
 
 {% block content %}
-<div class="weather-header">
+<style>
+.hourly-chart-container { position: relative; overflow: visible; }
+.hourly-tooltip {
+    position: absolute; display: none;
+    background: rgba(20,20,40,0.92); border: 1px solid #e74c3c;
+    border-radius: 8px; padding: 12px 16px; font-size: 14px;
+    pointer-events: none; z-index: 100;
+    backdrop-filter: blur(4px); min-width: 160px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+}
+.hourly-tooltip .tt-time { color: #888; font-size: 13px; margin-bottom: 6px; }
+.hourly-tooltip .tt-row { display: flex; justify-content: space-between; gap: 16px; line-height: 2.0; }
+.hourly-tooltip .tt-label { color: #888; }
+.hourly-tooltip .tt-val { font-weight: bold; }
+.hourly-tooltip .tt-val.temp { color: #e74c3c; }
+.hourly-tooltip .tt-val.humi { color: #2ecc71; }
+.query-time { font-size: 0.8em; color: #888; margin-bottom: 4px; }
+    </style>
+    <div class="query-time">🕐 查询时间：{{ weather.query_time }}</div>
+    <div class="theme-toggle">
+        <label class="theme-label">
+            <span class="theme-text">自适应窗口</span>
+            <input type="checkbox" id="autoWidthToggle">
+            <span class="theme-slider"></span>
+        </label>
+    </div>
     <h2>{{ weather.icon }} {{ weather.city_cn }}</h2>
     {% if weather.province %}
     <span class="country">{{ weather.country_cn }}，{{ weather.province }}，{{ weather.city_cn }}</span>
@@ -13,7 +38,10 @@
 </div>
 
 <div class="weather-main">
-    <div class="temp">{{ weather.temp_c }}°C</div>
+    <div class="temp-icon-row">
+        <span class="weather-icon-main">{{ weather.icon }}</span>
+        <span class="temp">{{ weather.temp_c }}°C</span>
+    </div>
     <div class="desc">{{ weather.weather_desc }}</div>
     <div class="feels-like">体感温度 {{ weather.feels_like_c }}°C</div>
 </div>
@@ -29,7 +57,7 @@
     </div>
     <div class="detail-item">
         <div class="label">风向</div>
-        <div class="value">{{ weather.wind_dir }}</div>
+        <div class="value">{{ weather.wind_dir_cn }}</div>
     </div>
     <div class="detail-item">
         <div class="label">能见度</div>
@@ -45,19 +73,115 @@
     </div>
 </div>
 
+{% macro temp_color(val, min_val, max_val) -%}
+{%- set ratio = ((val - min_val) / (max_val - min_val)) if max_val > min_val else 0.5 -%}
+{%- set ratio = ratio if ratio > 0 else 0 -%}
+{%- set ratio = ratio if ratio < 1 else 1 -%}
+{%- set r = 198 + (57 * ratio)|int -%}
+{%- set g = (226 - (160 * ratio))|int -%}
+{%- set b = (238 - (170 * ratio))|int -%}
+#{{ '%02x'|format(r) }}{{ '%02x'|format(g) }}{{ '%02x'|format(b) }}
+{%- endmacro %}
+
+{% macro hum_color(val, min_val, max_val) -%}
+{%- set ratio = ((val - min_val) / (max_val - min_val)) if max_val > min_val else 0.5 -%}
+{%- set ratio = ratio if ratio > 0 else 0 -%}
+{%- set ratio = ratio if ratio < 1 else 1 -%}
+{%- set r = (227 - (97 * ratio))|int -%}
+{%- set g = (242 - (101 * ratio))|int -%}
+{%- set b = 253|int -%}
+{%- set b = (b - (42 * ratio))|int -%}
+#{{ '%02x'|format(r) }}{{ '%02x'|format(g) }}{{ '%02x'|format(b) }}
+{%- endmacro %}
+
 {% if weather.hourly_today %}
-<div class="hourly-section">
+<div class="hourly-section" data-hourly="today">
     <h3>🕐 今日逐小时预报</h3>
+    <div class="hourly-chart-container">
+        <svg class="temp-chart" viewBox="0 0 700 200" xmlns="http://www.w3.org/2000/svg">
+            {%- set temp_pts = [] -%}
+            {%- set hum_pts = [] -%}
+            {%- set max_t = weather.hourly_today|map(attribute='temp')|max -%}
+            {%- set min_t = weather.hourly_today|map(attribute='temp')|min -%}
+            {%- set t_range = (max_t - min_t) if (max_t - min_t) > 1 else 1 -%}
+            {%- set max_h = weather.hourly_today|map(attribute='humidity')|max -%}
+            {%- set min_h = weather.hourly_today|map(attribute='humidity')|min -%}
+            {%- set h_range = (max_h - min_h) if (max_h - min_h) > 1 else 1 -%}
+            {%- set count = weather.hourly_today|length -%}
+            {%- for h in weather.hourly_today -%}
+                {%- set x = 25 + loop.index0 * (650 / (count - 1 if count > 1 else 1)) -%}
+                {%- set ty = 170 - (h.temp - min_t) / t_range * 130 -%}
+                {%- set hy = 170 - (h.humidity - min_h) / h_range * 130 -%}
+                {%- if loop.first -%}
+                    {%- set _ = temp_pts.append('M' + '%.1f'|format(x) + ',' + '%.1f'|format(ty)) -%}
+                    {%- set _ = hum_pts.append('M' + '%.1f'|format(x) + ',' + '%.1f'|format(hy)) -%}
+                {%- else -%}
+                    {%- set _ = temp_pts.append('L' + '%.1f'|format(x) + ',' + '%.1f'|format(ty)) -%}
+                    {%- set _ = hum_pts.append('L' + '%.1f'|format(x) + ',' + '%.1f'|format(hy)) -%}
+                {%- endif -%}
+            {%- endfor -%}
+            <!-- 温度折线（渐变红色） -->
+            <path d="{{ temp_pts|join(' ') }}" fill="none" stroke="#e53935" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- 湿度折线（渐变蓝色虚线） -->
+            <path d="{{ hum_pts|join(' ') }}" fill="none" stroke="#1e88e5" stroke-width="2" stroke-dasharray="5,3" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- 透明感应条 + 数据圆点 -->
+            {%- for h in weather.hourly_today -%}
+                {%- set x = 25 + loop.index0 * (650 / (count - 1 if count > 1 else 1)) -%}
+                {%- set ty = 170 - (h.temp - min_t) / t_range * 130 -%}
+                {%- set hy = 170 - (h.humidity - min_h) / h_range * 130 -%}
+                {%- set t_ratio = ((h.temp - min_t) / t_range) if t_range > 0 else 0.5 -%}
+                {%- set h_ratio = ((h.humidity - min_h) / h_range) if h_range > 0 else 0.5 -%}
+                {# 温度色：浅红(#ffcdd2)→深红(#c62828) #}
+                {%- set tr = (255 - (0 * t_ratio))|int -%}
+                {%- set tg = (205 - (157 * t_ratio))|int -%}
+                {%- set tb = (210 - (170 * t_ratio))|int -%}
+                {%- set t_color = '#%02x%02x%02x'|format(tr, tg, tb) -%}
+                {# 湿度色：浅蓝(#e3f2fd)→深蓝(#1565c0) #}
+                {%- set hr = (227 - (140 * h_ratio))|int -%}
+                {%- set hg = (242 - (173 * h_ratio))|int -%}
+                {%- set hb = (253 - (61 * h_ratio))|int -%}
+                {%- set h_color = '#%02x%02x%02x'|format(hr, hg, hb) -%}
+                <rect x="{{ '%.1f'|format(x - 12) }}" y="30" width="24" height="160" fill="transparent"
+                      class="hover-sensor"
+                      data-hour="{{ h.hour }}" data-temp="{{ '%.1f'|format(h.temp) }}"
+                      data-humi="{{ '%.0f'|format(h.humidity) }}"
+                      data-pres="{% if h.pressure %}{{ '%.1f'|format(h.pressure) }}{% else %}-{% endif %}"
+                      data-uv="{% if h.uv_index is not none %}{{ '%.1f'|format(h.uv_index) }}{% else %}-{% endif %}"
+                      data-icon="{{ h.icon }}" data-desc="{{ h.desc }}"/>
+                <!-- 温度点 -->
+                <circle cx="{{ '%.1f'|format(x) }}" cy="{{ '%.1f'|format(ty) }}" r="3.5" fill="{{ t_color }}" stroke="#1a1a2e" stroke-width="1.5"/>
+                <text x="{{ '%.1f'|format(x) }}" y="{{ '%.1f'|format(ty-9) }}" text-anchor="middle" fill="{{ t_color }}" font-size="10" font-weight="bold">{{ '%.0f'|format(h.temp) }}°</text>
+                <!-- 湿度点 -->
+                <circle cx="{{ '%.1f'|format(x) }}" cy="{{ '%.1f'|format(hy) }}" r="3.5" fill="{{ h_color }}" stroke="#1a1a2e" stroke-width="1.5"/>
+                <text x="{{ '%.1f'|format(x) }}" y="{{ '%.1f'|format(hy+16) }}" text-anchor="middle" fill="{{ h_color }}" font-size="9">{{ '%.0f'|format(h.humidity) }}%</text>
+                <!-- 时间 -->
+                <text x="{{ '%.1f'|format(x) }}" y="192" text-anchor="middle" fill="#888" font-size="9">{{ h.hour }}</text>
+            {%- endfor -%}
+            <!-- 左侧温度标尺 -->
+            <text x="4" y="30" fill="#e53935" font-size="10">{{ '%.0f'|format(max_t) }}°</text>
+            <text x="4" y="170" fill="#ffcdd2" font-size="10">{{ '%.0f'|format(min_t) }}°</text>
+            <!-- 右侧湿度标尺 -->
+            <text x="696" y="30" fill="#1565c0" font-size="10">{{ '%.0f'|format(max_h) }}%</text>
+            <text x="696" y="170" fill="#e3f2fd" font-size="10">{{ '%.0f'|format(min_h) }}%</text>
+            <!-- 图例 -->
+            <rect x="520" y="4" width="10" height="3" fill="#e53935" rx="1"/>
+            <text x="535" y="8" fill="#aaa" font-size="8">温度</text>
+            <rect x="580" y="4" width="10" height="3" fill="#1e88e5" rx="1"/>
+            <text x="595" y="8" fill="#aaa" font-size="8">湿度</text>
+        </svg>
+        <div class="hourly-tooltip" id="tooltip-today"></div>
+    </div>
     <div class="hourly-grid">
         {% for h in weather.hourly_today %}
         <div class="hourly-card">
             <div class="hourly-time">{{ h.hour }}</div>
             <div class="hourly-icon">{{ h.icon }}</div>
             <div class="hourly-temp">{{ "%.0f"|format(h.temp) }}°</div>
-            <div class="hourly-desc">{{ h.desc }}</div>
-            {% if h.precip_prob is not none %}
-            <div class="hourly-precip">💧{{ "%.0f"|format(h.precip_prob) }}%</div>
-            {% endif %}
+            <div class="hourly-extra-sml">{{ h.desc }}</div>
+            <div class="hourly-extra">💧 {{ "%.0f"|format(h.humidity) }}%</div>
+            <div class="hourly-extra">💨 {{ "%.0f"|format(h.wind_speed) }} km/h</div>
+            <div class="hourly-extra">🔽 {% if h.pressure %}{{ "%.1f"|format(h.pressure) }}{% else %}-{% endif %}</div>
+            <div class="hourly-extra">☀ {% if h.uv_index is not none %}{{ "%.1f"|format(h.uv_index) }}{% else %}-{% endif %}</div>
         </div>
         {% endfor %}
     </div>
@@ -65,23 +189,147 @@
 {% endif %}
 
 {% if weather.hourly_tomorrow %}
-<div class="hourly-section">
+<div class="hourly-section" data-hourly="tomorrow">
     <h3>🕐 明日逐小时预报</h3>
+    <div class="hourly-chart-container">
+        <svg class="temp-chart" viewBox="0 0 700 200" xmlns="http://www.w3.org/2000/svg">
+            {%- set temp_pts = [] -%}
+            {%- set hum_pts = [] -%}
+            {%- set max_t = weather.hourly_tomorrow|map(attribute='temp')|max -%}
+            {%- set min_t = weather.hourly_tomorrow|map(attribute='temp')|min -%}
+            {%- set t_range = (max_t - min_t) if (max_t - min_t) > 1 else 1 -%}
+            {%- set max_h = weather.hourly_tomorrow|map(attribute='humidity')|max -%}
+            {%- set min_h = weather.hourly_tomorrow|map(attribute='humidity')|min -%}
+            {%- set h_range = (max_h - min_h) if (max_h - min_h) > 1 else 1 -%}
+            {%- set count = weather.hourly_tomorrow|length -%}
+            {%- for h in weather.hourly_tomorrow -%}
+                {%- set x = 25 + loop.index0 * (650 / (count - 1 if count > 1 else 1)) -%}
+                {%- set ty = 170 - (h.temp - min_t) / t_range * 130 -%}
+                {%- set hy = 170 - (h.humidity - min_h) / h_range * 130 -%}
+                {%- if loop.first -%}
+                    {%- set _ = temp_pts.append('M' + '%.1f'|format(x) + ',' + '%.1f'|format(ty)) -%}
+                    {%- set _ = hum_pts.append('M' + '%.1f'|format(x) + ',' + '%.1f'|format(hy)) -%}
+                {%- else -%}
+                    {%- set _ = temp_pts.append('L' + '%.1f'|format(x) + ',' + '%.1f'|format(ty)) -%}
+                    {%- set _ = hum_pts.append('L' + '%.1f'|format(x) + ',' + '%.1f'|format(hy)) -%}
+                {%- endif -%}
+            {%- endfor -%}
+            <!-- 温度折线（渐变红色） -->
+            <path d="{{ temp_pts|join(' ') }}" fill="none" stroke="#e53935" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- 湿度折线（渐变蓝色虚线） -->
+            <path d="{{ hum_pts|join(' ') }}" fill="none" stroke="#1e88e5" stroke-width="2" stroke-dasharray="5,3" stroke-linecap="round" stroke-linejoin="round"/>
+            {%- for h in weather.hourly_tomorrow -%}
+                {%- set x = 25 + loop.index0 * (650 / (count - 1 if count > 1 else 1)) -%}
+                {%- set ty = 170 - (h.temp - min_t) / t_range * 130 -%}
+                {%- set hy = 170 - (h.humidity - min_h) / h_range * 130 -%}
+                {%- set t_ratio = ((h.temp - min_t) / t_range) if t_range > 0 else 0.5 -%}
+                {%- set h_ratio = ((h.humidity - min_h) / h_range) if h_range > 0 else 0.5 -%}
+                {# 温度色：浅红(#ffcdd2)→深红(#c62828) #}
+                {%- set tr = (255 - (0 * t_ratio))|int -%}
+                {%- set tg = (205 - (157 * t_ratio))|int -%}
+                {%- set tb = (210 - (170 * t_ratio))|int -%}
+                {%- set t_color = '#%02x%02x%02x'|format(tr, tg, tb) -%}
+                {# 湿度色：浅蓝(#e3f2fd)→深蓝(#1565c0) #}
+                {%- set hr = (227 - (140 * h_ratio))|int -%}
+                {%- set hg = (242 - (173 * h_ratio))|int -%}
+                {%- set hb = (253 - (61 * h_ratio))|int -%}
+                {%- set h_color = '#%02x%02x%02x'|format(hr, hg, hb) -%}
+                <rect x="{{ '%.1f'|format(x - 12) }}" y="30" width="24" height="160" fill="transparent"
+                      class="hover-sensor"
+                      data-hour="{{ h.hour }}" data-temp="{{ '%.1f'|format(h.temp) }}"
+                      data-humi="{{ '%.0f'|format(h.humidity) }}"
+                      data-pres="{% if h.pressure %}{{ '%.1f'|format(h.pressure) }}{% else %}-{% endif %}"
+                      data-uv="{% if h.uv_index is not none %}{{ '%.1f'|format(h.uv_index) }}{% else %}-{% endif %}"
+                      data-icon="{{ h.icon }}" data-desc="{{ h.desc }}"/>
+                <!-- 温度点 -->
+                <circle cx="{{ '%.1f'|format(x) }}" cy="{{ '%.1f'|format(ty) }}" r="3.5" fill="{{ t_color }}" stroke="#1a1a2e" stroke-width="1.5"/>
+                <text x="{{ '%.1f'|format(x) }}" y="{{ '%.1f'|format(ty-9) }}" text-anchor="middle" fill="{{ t_color }}" font-size="10" font-weight="bold">{{ '%.0f'|format(h.temp) }}°</text>
+                <!-- 湿度点 -->
+                <circle cx="{{ '%.1f'|format(x) }}" cy="{{ '%.1f'|format(hy) }}" r="3.5" fill="{{ h_color }}" stroke="#1a1a2e" stroke-width="1.5"/>
+                <text x="{{ '%.1f'|format(x) }}" y="{{ '%.1f'|format(hy+16) }}" text-anchor="middle" fill="{{ h_color }}" font-size="9">{{ '%.0f'|format(h.humidity) }}%</text>
+                <!-- 时间 -->
+                <text x="{{ '%.1f'|format(x) }}" y="192" text-anchor="middle" fill="#888" font-size="9">{{ h.hour }}</text>
+            {%- endfor -%}
+            <!-- 左侧温度标尺 -->
+            <text x="4" y="30" fill="#e53935" font-size="10">{{ '%.0f'|format(max_t) }}°</text>
+            <text x="4" y="170" fill="#ffcdd2" font-size="10">{{ '%.0f'|format(min_t) }}°</text>
+            <!-- 右侧湿度标尺 -->
+            <text x="696" y="30" fill="#1565c0" font-size="10">{{ '%.0f'|format(max_h) }}%</text>
+            <text x="696" y="170" fill="#e3f2fd" font-size="10">{{ '%.0f'|format(min_h) }}%</text>
+            <!-- 图例 -->
+            <rect x="520" y="4" width="10" height="3" fill="#e53935" rx="1"/>
+            <text x="535" y="8" fill="#aaa" font-size="8">温度</text>
+            <rect x="580" y="4" width="10" height="3" fill="#1e88e5" rx="1"/>
+            <text x="595" y="8" fill="#aaa" font-size="8">湿度</text>
+        </svg>
+        <div class="hourly-tooltip" id="tooltip-tomorrow"></div>
+    </div>
     <div class="hourly-grid">
         {% for h in weather.hourly_tomorrow %}
         <div class="hourly-card">
             <div class="hourly-time">{{ h.hour }}</div>
             <div class="hourly-icon">{{ h.icon }}</div>
             <div class="hourly-temp">{{ "%.0f"|format(h.temp) }}°</div>
-            <div class="hourly-desc">{{ h.desc }}</div>
-            {% if h.precip_prob is not none %}
-            <div class="hourly-precip">💧{{ "%.0f"|format(h.precip_prob) }}%</div>
-            {% endif %}
+            <div class="hourly-extra-sml">{{ h.desc }}</div>
+            <div class="hourly-extra">💧 {{ "%.0f"|format(h.humidity) }}%</div>
+            <div class="hourly-extra">💨 {{ "%.0f"|format(h.wind_speed) }} km/h</div>
+            <div class="hourly-extra">🔽 {% if h.pressure %}{{ "%.1f"|format(h.pressure) }}{% else %}-{% endif %}</div>
+            <div class="hourly-extra">☀ {% if h.uv_index is not none %}{{ "%.1f"|format(h.uv_index) }}{% else %}-{% endif %}</div>
         </div>
         {% endfor %}
     </div>
 </div>
 {% endif %}
+
+<script>
+(function() {
+    // 自适应窗口开关
+    const toggle = document.getElementById('autoWidthToggle');
+    if (localStorage.getItem('autoWidth') === 'true') {
+        toggle.checked = true;
+        document.body.classList.add('auto-mode');
+    }
+    toggle.addEventListener('change', function() {
+        if (this.checked) {
+            document.body.classList.add('auto-mode');
+            localStorage.setItem('autoWidth', 'true');
+        } else {
+            document.body.classList.remove('auto-mode');
+            localStorage.setItem('autoWidth', 'false');
+        }
+    });
+    // 鼠标悬停tooltip
+    document.querySelectorAll('.hourly-chart-container').forEach(container => {
+        const svg = container.querySelector('svg');
+        const tooltip = container.querySelector('.hourly-tooltip');
+        if (!svg || !tooltip) return;
+
+        svg.addEventListener('mouseenter', () => { tooltip.style.display = 'block'; });
+        svg.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
+
+        svg.querySelectorAll('.hover-sensor').forEach(rect => {
+            rect.addEventListener('mouseenter', function(e) {
+                const d = this.dataset;
+                tooltip.innerHTML =
+                    '<div class="tt-time">' + d.icon + ' ' + d.desc + ' · ' + d.hour + '</div>' +
+                    '<div class="tt-row"><span class="tt-label">温度</span><span class="tt-val temp">' + d.temp + '°C</span></div>' +
+                    '<div class="tt-row"><span class="tt-label">湿度</span><span class="tt-val humi">' + d.humi + '%</span></div>' +
+                    '<div class="tt-row"><span class="tt-label">气压</span><span class="tt-val">' + d.pres + ' hPa</span></div>' +
+                    '<div class="tt-row"><span class="tt-label">紫外线</span><span class="tt-val">' + d.uv + '</span></div>';
+            });
+            rect.addEventListener('mousemove', function(e) {
+                const svgRect = svg.getBoundingClientRect();
+                let tx = e.clientX - svgRect.left + 10;
+                let ty = e.clientY - svgRect.top - 10;
+                if (tx + 160 > svgRect.width) tx = e.clientX - svgRect.left - 170;
+                if (ty < 0) ty = 5;
+                tooltip.style.left = tx + 'px';
+                tooltip.style.top = ty + 'px';
+            });
+        });
+    });
+})();
+</script>
 
 {% if weather.forecast %}
 <div class="forecast-section">
@@ -123,7 +371,7 @@
             </div>
             <div class="forecast-extra">
                 {% if day.precip_prob is not none %}
-                <span>💧 {{ "%.0f"|format(day.precip_prob) }}%</span>
+                <span>☔ {{ "%.0f"|format(day.precip_prob) }}%</span>
                 {% endif %}
                 <span>💨 {{ "%.0f"|format(day.wind_speed) }} km/h</span>
             </div>
@@ -132,6 +380,4 @@
     </div>
 </div>
 {% endif %}
-
-<a href="/" class="back-link">← 返回查询</a>
 {% endblock %}
